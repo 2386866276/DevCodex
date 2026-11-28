@@ -52,6 +52,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Dvr
+import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Memory
@@ -146,13 +149,23 @@ fun ChatScreen(vm: AppViewModel) {
     // HTML 代码块预览（v0.4.6）：工具条「预览」按钮触发，WebView 内联渲染
     var previewHtml by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    val attachPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
+    // v0.4.17 Operit 同款：多选文件导入（GetMultipleContents）
+    val attachPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        uris.forEach { uri ->
             vm.workspaceRepo.import(uri).onSuccess { e ->
                 input = (if (input.isBlank()) "" else input + " ") + "@${e.name}"
             }
         }
     }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        uris.forEach { uri ->
+            vm.workspaceRepo.import(uri).onSuccess { e ->
+                input = (if (input.isBlank()) "" else input + " ") + "@${e.name}"
+            }
+        }
+    }
+    // Operit 同款附件面板开关
+    var showAttachPanel by remember { mutableStateOf(false) }
 
     // 启动时检查上次崩溃
     LaunchedEffect(Unit) { crashReport = CrashHandler.latestReport(context) }
@@ -773,8 +786,67 @@ fun ChatScreen(vm: AppViewModel) {
                     },
                     onEffort = { vm.saveSettings { s2 -> s2.copy(reasoningEffort = it) } },
                     onPickModel = { showModelPicker = true },
-                    onAttach = { attachPicker.launch("*/*") },
+                    onAttach = { showAttachPanel = !showAttachPanel },
                 )
+                // v0.4.17 Operit 同款附件面板：底部展开动画 + 圆角方图标网格 + 顶部指示条
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showAttachPanel,
+                    enter = androidx.compose.animation.expandVertically(
+                        animationSpec = androidx.compose.animation.core.tween(200),
+                        expandFrom = androidx.compose.ui.Alignment.Bottom,
+                    ) + androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.shrinkVertically(
+                        animationSpec = androidx.compose.animation.core.tween(200),
+                        shrinkTowards = androidx.compose.ui.Alignment.Bottom,
+                    ) + androidx.compose.animation.fadeOut(),
+                ) {
+                    androidx.compose.material3.Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 1.dp,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                            // 顶部指示条（Operit 同款）
+                            Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                Box(Modifier.width(32.dp).height(3.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(1.5.dp))
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)))
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 90.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            ) {
+                                // 4 项网格（Operit AttachmentOption 同款：56dp 圆角方 secondaryContainer 底 + primary 图标 + 下标签）
+                                data class Item(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val onClick: () -> Unit)
+                                listOf(
+                                    Item(Icons.Filled.InsertDriveFile, "文件") { attachPicker.launch("*/*"); showAttachPanel = false },
+                                    Item(Icons.Filled.Image, "相册") { imagePicker.launch("image/*"); showAttachPanel = false },
+                                    Item(Icons.Filled.Description, "文档") { attachPicker.launch("*/*"); showAttachPanel = false },
+                                    Item(Icons.Filled.Folder, "工作区") { vm.navRequest.value = "workspace"; showAttachPanel = false },
+                                ).forEach { item ->
+                                    Column(
+                                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                                        modifier = Modifier.clickable(onClick = item.onClick).width(70.dp).padding(8.dp),
+                                    ) {
+                                        Box(
+                                            Modifier.size(56.dp)
+                                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)),
+                                            contentAlignment = androidx.compose.ui.Alignment.Center,
+                                        ) {
+                                            Icon(item.icon, item.label, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                                        }
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(item.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -172,7 +172,7 @@ object BuiltinTools {
 
     val linuxExec = ToolDef(
         name = "linux_exec", risk = ToolDef.Risk.HIGH,
-        description = "Linux 环境执行命令（bash 全套工具链）。工作目录 /home/user/workspace（即应用工作区，路径自动映射）。Python 脚本用 python_run、Node 用 node_run。首次使用 Python/Node 会自动后台安装（1-3 分钟）",
+        description = "Linux 环境执行命令（bash 全套工具链，Ubuntu 22.04）。工作目录 /root/workspace（即应用工作区，路径自动映射）。装包前先 apt update（rootfs 初始无软件列表）；Python 脚本用 python_run、Node 用 node_run",
         parameters = obj {
             put("type", "object")
             put("properties", obj {

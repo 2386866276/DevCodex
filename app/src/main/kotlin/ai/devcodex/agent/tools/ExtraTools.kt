@@ -41,10 +41,55 @@ object ExtraTools {
         return if (p.startsWith("/")) p else java.io.File(BuiltinTools.workspaceRoot(), p).absolutePath
     }
 
-    // ============ 1. Web 搜索（DuckDuckGo HTML 免 key） ============
+    // ============ 1. Web 搜索（多引擎 fallback：DDG→Bing→Baidu，15s 超时） ============
+    // v0.4.17 修装机实锤：html.duckduckgo.com 国内被墙 → 裸 openStream() 无超时烧 130s
+    // 才报错。三引擎轮试 + 硬超时 + 引擎成功记录
+    private var lastGoodEngine = 0
+    private val SEARCH_ENGINES = listOf("ddg", "bing", "baidu")
+
+    private fun searchDdg(q: String, enc: String): String? = runCatching {
+        val html = fetchWithTimeout("https://html.duckduckgo.com/html/?q=$enc", 15_000)
+            ?: return@runCatching null
+        Regex("<a[^>]*class=\"result__a\"[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>")
+            .findAll(html).take(8).mapIndexed { i, m ->
+                val href = m.groupValues[1].replace(Regex("^//duckduckgo\\.com/l/\\?uddg="), "")
+                    .let { java.net.URLDecoder.decode(it.substringBefore("&rut="), "UTF-8") }
+                "【${i + 1}】${m.groupValues[2].replace(Regex("<[^>]+>"), "")}\n  $href"
+            }.joinToString("\n").ifBlank { null }
+    }.getOrNull()
+
+    private fun searchBing(q: String, enc: String): String? = runCatching {
+        val html = fetchWithTimeout("https://www.bing.com/search?q=$enc&count=10&mkt=zh-CN", 15_000)
+            ?: return@runCatching null
+        Regex("<li class=\"b_algo\".*?<h2><a[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a></h2>", RegexOption.DOT_MATCHES_ALL)
+            .findAll(html).take(8).mapIndexed { i, m ->
+                "【${i + 1}】${m.groupValues[2].replace(Regex("<[^>]+>"), "")}\n  ${m.groupValues[1]}"
+            }.joinToString("\n").ifBlank { null }
+    }.getOrNull()
+
+    private fun searchBaidu(q: String, enc: String): String? = runCatching {
+        val html = fetchWithTimeout("https://www.baidu.com/s?wd=$enc&rn=10", 15_000)
+            ?: return@runCatching null
+        Regex("<h3[^>]*><a[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a></h3>")
+            .findAll(html).take(8).mapIndexed { i, m ->
+                "【${i + 1}】${m.groupValues[2].replace(Regex("<[^>]+>"), "")}\n  ${m.groupValues[1]}"
+            }.joinToString("\n").ifBlank { null }
+    }.getOrNull()
+
+    private fun fetchWithTimeout(url: String, timeoutMs: Int): String? = runCatching {
+        val conn = URL(url).openConnection() as java.net.HttpURLConnection
+        conn.connectTimeout = timeoutMs
+        conn.readTimeout = timeoutMs
+        conn.instanceFollowRedirects = true
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+        conn.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9")
+        if (conn.responseCode !in 200..299) return@runCatching null
+        conn.inputStream.bufferedReader().use { it.readText() }.take(400_000)
+    }.getOrNull()
+
     val webSearch = ToolDef(
         name = "web_search",
-        description = "联网搜索。参数 query(必填)。返回标题/URL/摘要（DuckDuckGo）。回答时事、新知识、版本号等需要联网信息时的首选工具",
+        description = "联网搜索。参数 query(必填)。返回标题/URL/摘要（多引擎自动降级：DuckDuckGo→Bing→百度）。回答时事、新知识、版本号等需要联网信息时的首选工具",
         parameters = obj {
             put("type", "object")
             put("properties", obj { put("query", obj { put("type", "string") }) })
@@ -52,21 +97,25 @@ object ExtraTools {
         },
     ) { args ->
         val q = JsonArg.string(args, "query") ?: return@ToolDef "ERROR: 缺少 query"
-        runCatching {
-            val enc = URLEncoder.encode(q, "UTF-8")
-            val html = URL("https://html.duckduckgo.com/html/?q=$enc").openStream()
-                .bufferedReader().use { it.readText() }.take(400_000)
-            val results = Regex("<a[^>]*class=\"result__a\"[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>")
-                .findAll(html).take(8).mapIndexed { i, m ->
-                    val href = m.groupValues[1].replace(Regex("^//duckduckgo\\.com/l/\\?uddg="), "")
-                        .let { java.net.URLDecoder.decode(it.substringBefore("&rut="), "UTF-8") }
-                    "【${i + 1}】${m.groupValues[2].replace(Regex("<[^>]+>"), "")}\n  $href"
-                }.joinToString("\n")
-            results.ifBlank { "（无结果，换关键词试试）" }
-        }.getOrElse { "ERROR: ${it.message}" }
+        val enc = URLEncoder.encode(q, "UTF-8")
+        // 上次成功的引擎优先（省 2 次超时等待）
+        val order = (lastGoodEngine until lastGoodEngine + 3).map { it % 3 }
+        for (idx in order) {
+            val r = when (SEARCH_ENGINES[idx]) {
+                "ddg" -> searchDdg(q, enc)
+                "bing" -> searchBing(q, enc)
+                else -> searchBaidu(q, enc)
+            }
+            if (!r.isNullOrBlank()) {
+                lastGoodEngine = idx
+                return@ToolDef r
+            }
+            ai.devcodex.agent.util.DebugLog.w("Tool", "web_search 引擎 ${SEARCH_ENGINES[idx]} 失败，降级下一个")
+        }
+        "ERROR: 三个搜索引擎都不可用（网络受限）。可用 http_request 直接抓取指定 URL"
     }
 
-    // ============ APK 构建（Termux 工具链：aapt2+javac+d8+apksigner） ============
+// ============ APK 构建（Termux 工具链：aapt2+javac+d8+apksigner） ============
     private val apkBuild: ToolDef = ToolDef(
         name = "apk_build",
         risk = ToolDef.Risk.MEDIUM,

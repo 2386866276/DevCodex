@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -66,6 +67,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -515,98 +519,101 @@ fun InputBar(
                     }
                 }
             }
-            // 模型选择 chip 行
+            // v0.4.17 Operit 式输入区顶行：胶囊模型选择器（浅底大圆角+logo+名+chevron）
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onPickModel() }
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ai.devcodex.agent.ui.components.ModelLogo(modelId.ifBlank { "?" }, 18.dp)
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        modelLabel ?: "＋ 选择模型",
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 100.dp),
-                    )
-                    Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Spacer(Modifier.width(8.dp))
-                // v0.4.15：上下文档位胶囊移除（用户要求收纳——上下文长度改到提供商模型列表单独设置）
-                if (running) {
-                    Spacer(Modifier.width(8.dp))
-                    Text("● 运行中", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                }
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    if (optionsExpanded.value) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    "推理档位",
-                    Modifier.size(20.dp).clickable { optionsExpanded.value = !optionsExpanded.value },
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            // 第二行：推理档按钮组（默认收起，7 档可选，横向滚动自适应任意屏宽）
-            if (optionsExpanded.value) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 2.dp)
-                        .horizontalScroll(rememberScrollState()),
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { onPickModel() }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
-                    Text("思考 ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
-                    effortLevels.forEachIndexed { idx, lv ->
-                        val sel = effort == lv
-                        Box(
-                            Modifier
-                                .padding(horizontal = 2.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
-                                .clickable { onEffort(lv) }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        ) {
-                            Text(
-                                effortLabels[lv] ?: lv.ifBlank { "Off" },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    ai.devcodex.agent.ui.components.ModelLogo(modelId.ifBlank { "?" }, 18.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        modelLabel ?: "＋ 选择模型",
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 150.dp),
+                    )
+                    Spacer(Modifier.width(2.dp))
+                    Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.width(10.dp))
+                if (running) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.primary))
+                        Spacer(Modifier.width(4.dp))
+                        Text("运行中", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                // v0.4.17 Operit settingsBar 同款：思考项（点开下拉菜单选档，右侧统一入口）
+                var thinkingMenu by remember { mutableStateOf(false) }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .background(if (effort.isNotBlank()) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { thinkingMenu = true }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.MenuBook, null, Modifier.size(14.dp), tint = if (effort.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "思考：" + (effortLabels[effort] ?: effort.ifBlank { "关闭" }),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (effort.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DropdownMenu(expanded = thinkingMenu, onDismissRequest = { thinkingMenu = false }) {
+                    // 关闭档 + 7 档（Operit ThinkingQuality 同款语义）
+                    listOf("" to "关闭", "low" to "低速思考", "medium" to "中速思考", "high" to "高速思考").forEach { (lv, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label, style = MaterialTheme.typography.bodyMedium) },
+                            leadingIcon = if (effort == lv) { { Icon(Icons.Filled.Check, null, Modifier.size(16.dp)) } } else null,
+                            onClick = { onEffort(lv); thinkingMenu = false },
+                        )
                     }
                 }
             }
+            // v0.4.17 Operit 式输入行：描边近胶囊输入框（内嵌左侧细加号）+ 右侧实心圆按钮
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).padding(bottom = 8.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("有什么可以帮你的？") },
-                    maxLines = 6,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    leadingIcon = {
-                        // Claude 风格：细描边圆 + 加号附件入口
-                        Box(
-                            Modifier
-                                .size(32.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)
-                                .clickable { onAttach() },
-                            contentAlignment = androidx.compose.ui.Alignment.Center,
-                        ) {
-                            Text("+", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    },
-                )
-                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f)) {
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("有什么能帮你的？") },
+                        maxLines = 6,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+                        leadingIcon = {
+                            // Operit 同款：细描边圆 + 加号附件入口
+                            Box(
+                                Modifier
+                                    .size(30.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)
+                                    .clickable { onAttach() },
+                                contentAlignment = androidx.compose.ui.Alignment.Center,
+                            ) {
+                                Text("+", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        },
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
                 FilledIconButton(
                     onClick = { if (running) onStop() else onSend() },
-                    modifier = Modifier.size(52.dp),
+                    modifier = Modifier.size(50.dp),
                     shape = CircleShape,
                 ) {
                     if (running) Icon(Icons.Filled.Stop, "停止")

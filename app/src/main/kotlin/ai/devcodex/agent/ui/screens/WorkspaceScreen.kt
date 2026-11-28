@@ -3,6 +3,7 @@ package ai.devcodex.agent.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,13 +15,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +67,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import ai.devcodex.agent.AppViewModel
@@ -168,36 +182,140 @@ fun WorkspaceScreen(vm: AppViewModel) {
                 )
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-                items(entries, key = { it.relativePath }) { e ->
-                    ListItem(
-                        headlineContent = {
-                            Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodyLarge)
-                        },
-                        supportingContent = {
-                            Text(
-                                (if (e.isDir) "目录" else repo.formatSize(e.size)) + " · " + repo.formatDate(e.modified),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        },
-                        leadingContent = {
-                            Icon(
-                                if (e.isDir) Icons.Filled.Folder else Icons.AutoMirrored.Filled.InsertDriveFile,
-                                null, Modifier.size(28.dp),
-                                tint = if (e.isDir) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        trailingContent = {
-                            IconButton(onClick = {
-                                repo.delete(e.relativePath); refresh++
-                            }) { Icon(Icons.Filled.Delete, "删除", Modifier.size(18.dp)) }
-                        },
-                        modifier = Modifier.clickable {
-                            if (e.isDir) currentDir = e.relativePath
-                            else preview = e
-                        },
+            // v0.4.17 Operit FileManager 同款：路径栏（横向滚动靠末尾）+ 隐藏文件/排序/新建/刷新
+            // + 快速路径 FilterChip + 紧凑列表行（长按弹删除菜单）
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                var showHidden by remember { mutableStateOf(false) }
+                var sortMode by remember { mutableStateOf(0) }
+                var showSort by remember { mutableStateOf(false) }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    val pathScroll = rememberScrollState()
+                    Text(
+                        "/" + currentDir,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Clip,
+                        modifier = Modifier.weight(1f).horizontalScroll(pathScroll),
                     )
+                    LaunchedEffect(currentDir) { runCatching { pathScroll.scrollTo(pathScroll.maxValue) } }
+                    // 隐藏文件切换（状态提升至 Column）
+                    IconButton(onClick = { showHidden = !showHidden }) {
+                        Icon(
+                            if (showHidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                            if (showHidden) "隐藏点文件" else "显示点文件", Modifier.size(18.dp),
+                            tint = if (showHidden) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    // 排序菜单
+                    Box {
+                        IconButton(onClick = { showSort = true }) {
+                            Icon(Icons.AutoMirrored.Filled.Sort, "排序", Modifier.size(18.dp))
+                        }
+                        DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
+                            listOf(0 to "按名称", 1 to "按大小", 2 to "按修改时间").forEach { (m, label) ->
+                                DropdownMenuItem(text = { Text(label + if (sortMode == m) " ✓" else "") },
+                                    onClick = { sortMode = m; showSort = false })
+                            }
+                        }
+                    }
+                    var showQuickNew by remember { mutableStateOf(false) }
+                    IconButton(onClick = { showQuickNew = true }) {
+                        Icon(Icons.Filled.Add, "新建", Modifier.size(18.dp))
+                    }
+                    if (showQuickNew) {
+                        AlertDialog(
+                            onDismissRequest = { showQuickNew = false },
+                            title = { Text("新建（在当前目录）") },
+                            text = { Text("使用顶部「新建」菜单创建文件或文件夹") },
+                            confirmButton = { TextButton(onClick = { showQuickNew = false }) { Text("知道了") } },
+                        )
+                    }
+                    IconButton(onClick = { refresh++ }) {
+                        Icon(Icons.Filled.Refresh, "刷新", Modifier.size(18.dp))
+                    }
+                }
+                // 快速路径 chips（工作区/Linux 视角）
+                androidx.compose.foundation.lazy.LazyRow(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item {
+                        androidx.compose.material3.FilterChip(
+                            selected = currentDir.isBlank(),
+                            onClick = { currentDir = "" },
+                            label = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Folder, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("工作区") } },
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                        )
+                    }
+                    if (currentDir.isNotBlank()) {
+                        item {
+                            androidx.compose.material3.FilterChip(
+                                selected = false,
+                                onClick = { currentDir = "" },
+                                label = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("返回根") } },
+                            )
+                        }
+                    }
+                }
+                // 紧凑文件列表（Operit FileListItem 同款：20dp 图标+bodyMedium+长按删除）
+                val filtered = if (showHidden) entries else entries.filter { !it.name.startsWith(".") }
+                val sorted = when (sortMode) {
+                    1 -> filtered.sortedByDescending { it.size }
+                    2 -> filtered.sortedByDescending { it.modified }
+                    else -> filtered.sortedBy { it.name.lowercase() }
+                }
+                var menuFor by remember { mutableStateOf<String?>(null) }
+                LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                    items(sorted, key = { it.relativePath }) { e ->
+                        Box {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                                    .combinedClickable(
+                                        onClick = { if (e.isDir) currentDir = e.relativePath else preview = e },
+                                        onLongClick = { menuFor = e.relativePath },
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    if (e.isDir) Icons.Filled.Folder else fileIconFor(e.name),
+                                    null, Modifier.size(20.dp),
+                                    tint = if (e.isDir) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    e.name + "  " + (if (e.isDir) "" else repo.formatSize(e.size)),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    repo.formatDate(e.modified),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            DropdownMenu(expanded = menuFor == e.relativePath, onDismissRequest = { menuFor = null }) {
+                                DropdownMenuItem(
+                                    text = { Text("删除") },
+                                    leadingIcon = { Icon(Icons.Filled.Delete, "删除", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error) },
+                                    onClick = { repo.delete(e.relativePath); refresh++; menuFor = null },
+                                )
+                            }
+                        }
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+                    }
                 }
             }
         }
@@ -352,4 +470,13 @@ fun WorkspaceScreen(vm: AppViewModel) {
             }
         }
     }
+}
+
+/** v0.4.17 Operit getFileIcon 同款：按扩展名给图标 */
+private fun fileIconFor(name: String): androidx.compose.ui.graphics.vector.ImageVector = when {
+    listOf("html", "htm", "js", "ts", "kt", "java", "py", "css", "json").any { name.endsWith(it, true) } -> Icons.Filled.Code
+    listOf("png", "jpg", "jpeg", "webp", "gif", "bmp").any { name.endsWith(it, true) } -> Icons.Filled.Image
+    name.endsWith(".md", true) || name.endsWith(".txt", true) -> Icons.Filled.Description
+    name.endsWith(".zip", true) || name.endsWith(".tar", true) || name.endsWith(".gz", true) || name.endsWith(".apk", true) -> Icons.Filled.Archive
+    else -> Icons.AutoMirrored.Filled.InsertDriveFile
 }
