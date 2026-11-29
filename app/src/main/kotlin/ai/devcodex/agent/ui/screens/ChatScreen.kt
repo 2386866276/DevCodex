@@ -55,6 +55,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Dvr
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Folder
@@ -268,6 +270,39 @@ fun ChatScreen(vm: AppViewModel) {
                         ),
                     ) { Icon(Icons.Filled.Add, "新建", Modifier.size(18.dp)) }
                 }
+                // Operit 抽屉：主要页面入口
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(
+                        Triple("workspace", "工作区", Icons.Filled.Folder),
+                        Triple("providers", "提供商", Icons.Filled.AutoAwesome),
+                        Triple("plugins", "插件", Icons.Filled.Extension),
+                        Triple("extensions", "扩展", Icons.Filled.Download),
+                        Triple("memory", "记忆", Icons.Filled.Memory),
+                        Triple("settings", "设置", Icons.Filled.Settings),
+                    ).forEach { (route, label, icon) ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.clickable {
+                                vm.navRequest.value = route
+                                scope.launch { drawerState.close() }
+                            },
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.width(4.dp))
+                                Text(label, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
                 HorizontalDivider()
                 // 角色卡（Operit 式）：列表 + JSON 导入 + 点击开聊
                 Row(
@@ -371,72 +406,47 @@ fun ChatScreen(vm: AppViewModel) {
         Scaffold(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             topBar = {
-                TopAppBar(
-                    title = {
-                        Column(Modifier.clickable { showModelPicker = true }) {
-                            // MChat 式：会话标题 + 当前模型行（Logo+名称+下拉箭头）
-                            Text(session?.title ?: "DevCodex", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                val displayModel = session?.modelId ?: settings.providers.firstOrNull { it.enabled }?.enabledModels?.firstOrNull { ai.devcodex.agent.provider.ModelRegistry.isChatModel(it) } ?: "选择模型"
-                                ai.devcodex.agent.ui.components.ModelLogo(displayModel, 16.dp)
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    displayModel.substringAfterLast('/'),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontFamily = Mono,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.widthIn(max = 140.dp),
-                                )
-                                Icon(Icons.Filled.ArrowDropDown, "切换", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (isRunning) {
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("●", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
-                    },
+                ai.devcodex.agent.ui.components.OperitTopBar(
+                    title = (session?.title ?: "DevCodex") + " - " + (settings.theme.aiNick.ifBlank { "DevCodex" }),
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Filled.Menu, "会话列表")
+                            Icon(Icons.Filled.Menu, "会话列表", tint = MaterialTheme.colorScheme.onPrimary)
+                        }
+                    },
+                    subtitle = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable { showModelPicker = true },
+                        ) {
+                            val displayModel = session?.modelId
+                                ?: settings.providers.firstOrNull { it.enabled }?.enabledModels?.firstOrNull { ai.devcodex.agent.provider.ModelRegistry.isChatModel(it) }
+                                ?: "选择模型"
+                            ai.devcodex.agent.ui.components.ModelLogo(displayModel, 16.dp)
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                displayModel.substringAfterLast('/'),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = Mono,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 150.dp),
+                            )
+                            Icon(
+                                Icons.Filled.ArrowDropDown, "切换", Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                            )
+                            if (isRunning) {
+                                Spacer(Modifier.width(4.dp))
+                                Text("●", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     },
                     actions = {
-                        // 工作区直达（沉浸模式可达）
-                        IconButton(onClick = { vm.navRequest.value = "workspace" }) {
-                            Icon(Icons.Filled.Folder, "工作区")
+                        IconButton(onClick = { vm.navRequest.value = "terminal" }) {
+                            Icon(Icons.Filled.Dvr, "终端", tint = MaterialTheme.colorScheme.onPrimary)
                         }
-                        // 沉浸模式下的设置出口（任何时候都可进）
-                        IconButton(onClick = { vm.navRequest.value = "settings" }) {
-                            Icon(Icons.Filled.Settings, "设置")
-                        }
-                        // 次要入口收进溢出菜单：提供商、压缩会话、终端
-                        var showMore by remember { mutableStateOf(false) }
-                        Box {
-                            IconButton(onClick = { showMore = true }) {
-                                Icon(Icons.Filled.MoreVert, "更多")
-                            }
-                            DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("API 提供商") },
-                                    leadingIcon = { Icon(Icons.Filled.AutoAwesome, null) },
-                                    onClick = { showMore = false; vm.navRequest.value = "providers" },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("压缩会话") },
-                                    leadingIcon = { Icon(Icons.Filled.Schedule, null) },
-                                    onClick = { showMore = false; vm.compactSessionNow() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("终端") },
-                                    leadingIcon = { Icon(Icons.Filled.Dvr, null) },
-                                    onClick = { showMore = false; vm.navRequest.value = "terminal" },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("记忆") },
-                                    leadingIcon = { Icon(Icons.Filled.Memory, null, Modifier.size(18.dp)) },
-                                    onClick = { showMore = false; vm.navRequest.value = "memory" },
-                                )
-                            }
+                        IconButton(onClick = { vm.openSession(null) }) {
+                            Icon(Icons.Filled.Replay, "新会话", tint = MaterialTheme.colorScheme.onPrimary)
                         }
                     },
                 )
@@ -455,14 +465,39 @@ fun ChatScreen(vm: AppViewModel) {
                     ),
                 ),
             ) {
+                // Operit 副栏：历史图标 + 角色头像 + 角色名 + 上下文环形进度
+                val headerCtxPct = run {
+                    val maxCtx = (session?.contextOverride ?: 0).takeIf { it > 0 }
+                        ?: ai.devcodex.agent.provider.ModelRegistry.lookup(
+                            session?.modelId
+                                ?: settings.providers.firstOrNull { it.enabled }?.enabledModels?.firstOrNull() ?: "",
+                        ).contextLength ?: 128_000
+                    val est = (messages.sumOf { (it.content.length / 2.5).toLong() + it.toolCalls.size * 50 }) * 100 / maxCtx
+                    est.toInt().coerceIn(0, 100)
+                }
+                ai.devcodex.agent.ui.components.OperitChatSubHeader(
+                    name = settings.theme.aiNick.ifBlank { "DevCodex" },
+                    progress = headerCtxPct,
+                    onHistory = { scope.launch { drawerState.open() } },
+                    avatar = {
+                        ai.devcodex.agent.ui.components.Avatar(
+                            name = settings.theme.aiNick,
+                            avatarFile = settings.theme.aiAvatar,
+                            defaultColor = MaterialTheme.colorScheme.primary,
+                            defaultIcon = Icons.Filled.AutoAwesome,
+                            size = 30.dp,
+                        )
+                    },
+                    onProgressClick = { vm.compactSessionNow() },
+                )
                 // v0.4.18 设备比例自适应（修宽屏大面积空白/窄屏挤压）：内容限宽 760dp 居中
                 // （Operit ChatHeader 同款 widthIn 策略），窄屏自动 fillMaxWidth
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp).align(Alignment.Center),
+                    modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth().align(Alignment.Center),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp,
+                        start = 12.dp, end = 12.dp, top = 8.dp, bottom = 132.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -684,6 +719,10 @@ fun ChatScreen(vm: AppViewModel) {
         val ov = prov?.modelCtx?.get(curModelId) ?: 0L
         if (ov > 0) ov.toInt() else ai.devcodex.agent.provider.ModelRegistry.lookup(curModelId).contextLength ?: Int.MAX_VALUE
     }
+                // Operit 底部输入区：建议/终端/附件/输入栏统一贴底，避免覆盖消息顶部
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                ) {
                 // 斜杠命令建议浮层（输入以 / 开头）
                 if (input.startsWith("/") && input.length <= 24 && !input.contains(" ")) {
                     val skills = remember { runCatching { ai.devcodex.agent.data.SkillRepo(cmdCtx).list() }.getOrDefault(emptyList()) }
@@ -773,35 +812,6 @@ fun ChatScreen(vm: AppViewModel) {
                         }
                     }
                 }
-                InputBar(
-                    value = input,
-                    onValueChange = { input = it },
-                    onSend = {
-                        if (input.startsWith("/") && SlashCommands.execute(vm, input, { showModelPicker = true }, { }, { cmdCtx })) {
-                            input = ""
-                        } else {
-                            vm.send(input); input = ""
-                        }
-                    },
-                    onStop = { vm.stop() },
-                    running = isRunning,
-                    modelId = curModelId,
-                    modelLabel = modelLabel,
-                    curCtx = session?.contextOverride ?: vm.pendingContext,
-                    effort = settings.reasoningEffort,
-                    modelMaxCtx = modelMaxCtx2,
-                    onCtx = { vm.setSessionContext(it) },
-                    onCompact = { vm.compactSessionNow() },
-                    usageOutTokens = (messages.lastOrNull()?.outputTokens ?: 0L).toInt(),
-                    ctxUsedPct = run {
-                        val ctxMax = (session?.contextOverride ?: 0).takeIf { it > 0 } ?: ai.devcodex.agent.provider.ModelRegistry.lookup(curModelId).contextLength ?: 128_000
-                        val est = (messages.sumOf { (it.content.length / 2.5).toLong() + it.toolCalls.size * 50 }) * 100 / ctxMax
-                        est.toInt().coerceIn(0, 100)
-                    },
-                    onEffort = { vm.saveSettings { s2 -> s2.copy(reasoningEffort = it) } },
-                    onPickModel = { showModelPicker = true },
-                    onAttach = { showAttachPanel = !showAttachPanel },
-                )
                 // v0.4.17 Operit 同款附件面板：底部展开动画 + 圆角方图标网格 + 顶部指示条
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showAttachPanel,
@@ -861,9 +871,44 @@ fun ChatScreen(vm: AppViewModel) {
                         }
                     }
                 }
+                InputBar(
+                    value = input,
+                    onValueChange = { input = it },
+                    onSend = {
+                        if (input.startsWith("/") && SlashCommands.execute(vm, input, { showModelPicker = true }, { }, { cmdCtx })) {
+                            input = ""
+                        } else {
+                            vm.send(input); input = ""
+                        }
+                    },
+                    onStop = { vm.stop() },
+                    running = isRunning,
+                    modelId = curModelId,
+                    modelLabel = modelLabel,
+                    curCtx = session?.contextOverride ?: vm.pendingContext,
+                    effort = settings.reasoningEffort,
+                    modelMaxCtx = modelMaxCtx2,
+                    onCtx = { vm.setSessionContext(it) },
+                    onCompact = { vm.compactSessionNow() },
+                    usageOutTokens = (messages.lastOrNull()?.outputTokens ?: 0L).toInt(),
+                    ctxUsedPct = run {
+                        val ctxMax = (session?.contextOverride ?: 0).takeIf { it > 0 } ?: ai.devcodex.agent.provider.ModelRegistry.lookup(curModelId).contextLength ?: 128_000
+                        val est = (messages.sumOf { (it.content.length / 2.5).toLong() + it.toolCalls.size * 50 }) * 100 / ctxMax
+                        est.toInt().coerceIn(0, 100)
+                    },
+                    onEffort = { vm.saveSettings { s2 -> s2.copy(reasoningEffort = it) } },
+                    onPickModel = { showModelPicker = true },
+                    onAttach = { showAttachPanel = !showAttachPanel },
+                )
+                }
+                // Operit 右侧细滚动条
+                ai.devcodex.agent.ui.components.OperitScrollRail(
+                    state = listState,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
                 // v0.4.18 一键到底悬浮按钮（在底部输入区上方居中，避开气泡）
                 if (farFromBottom && !isRunning) {
-                    androidx.compose.material3.FilledTonalIconButton(
+                    ai.devcodex.agent.ui.components.OperitJumpToBottomButton(
                         onClick = {
                             scope.launch {
                                 if (messages.isEmpty()) return@launch
@@ -873,11 +918,9 @@ fun ChatScreen(vm: AppViewModel) {
                             }
                         },
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 10.dp),
-                    ) {
-                        Icon(Icons.Filled.KeyboardArrowDown, "跳到底部", Modifier.size(22.dp))
-                    }
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 10.dp, bottom = 140.dp),
+                    )
                 }
                 }  // v0.4.18 限宽 Box 收尾
             }

@@ -5,6 +5,7 @@ import ai.devcodex.agent.AppViewModel
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Memory
@@ -41,7 +42,16 @@ fun MemoryScreen(vm: AppViewModel) {
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("记忆（${memories.size}）") }) },
+        topBar = {
+            ai.devcodex.agent.ui.components.OperitTopBar(
+                title = "记忆（${memories.size}）",
+                navigationIcon = {
+                    IconButton(onClick = { vm.navRequest.value = "back" }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = MaterialTheme.colorScheme.onPrimary)
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = { showNew = true }) { Icon(Icons.Filled.Add, "新建记忆") }
         },

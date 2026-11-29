@@ -100,31 +100,17 @@ fun WorkspaceScreen(vm: AppViewModel) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            // v0.4.11 全屏沉浸式：紧凑 header（44dp）替代 TopAppBar——列表多一屏内容，
-            // 返回按钮仅在子目录显示，手势返回随时可用
-            Surface(
-                color = MaterialTheme.colorScheme.background,
-                shadowElevation = 0.dp,
-            ) {
-                Row(
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                ) {
-                    if (currentDir.isNotBlank()) {
+            ai.devcodex.agent.ui.components.OperitTopBar(
+                title = if (currentDir.isBlank()) "工作区" else currentDir,
+                navigationIcon = if (currentDir.isNotBlank()) {
+                    {
                         IconButton(onClick = {
                             val parent = currentDir.substringBeforeLast('/')
                             currentDir = if (parent == currentDir) "" else parent
-                        }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", Modifier.size(20.dp)) }
+                        }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimary) }
                     }
-                    Text(
-                        if (currentDir.isBlank()) "工作区" else currentDir,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f).padding(start = 8.dp),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                } else null,
+                actions = {
                     var showNewMenu by remember { mutableStateOf(false) }
                     var showNewFile by remember { mutableStateOf(false) }
                     var showNewDir by remember { mutableStateOf(false) }
@@ -159,8 +145,8 @@ fun WorkspaceScreen(vm: AppViewModel) {
                             dismissButton = { TextButton(onClick = { showNewFile = false; showNewDir = false }) { Text("取消") } },
                         )
                     }
-                }
-            }
+                },
+            )
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { picker.launch("*/*") }) {

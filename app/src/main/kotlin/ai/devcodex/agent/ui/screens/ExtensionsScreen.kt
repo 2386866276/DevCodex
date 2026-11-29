@@ -89,8 +89,8 @@ fun ExtensionsScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { load(sourceUrl) }
 
     Scaffold(topBar = {
-        TopAppBar(
-            title = { Text("扩展") },
+        ai.devcodex.agent.ui.components.OperitTopBar(
+            title = "扩展",
             actions = {
                 IconButton(onClick = { scopeLaunch { load(sourceUrl) } }) { Icon(Icons.Filled.Refresh, "刷新") }
             },

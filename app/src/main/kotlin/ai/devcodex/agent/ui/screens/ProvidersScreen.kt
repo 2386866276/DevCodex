@@ -82,7 +82,7 @@ fun ProvidersScreen(vm: AppViewModel) {
     var busy by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("API 提供商") }) },
+        topBar = { ai.devcodex.agent.ui.components.OperitTopBar(title = "API 提供商") },
         floatingActionButton = {
             FloatingActionButton(onClick = { creating = true }) {
                 Icon(Icons.Filled.Add, "添加提供商")

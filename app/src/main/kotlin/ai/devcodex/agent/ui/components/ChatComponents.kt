@@ -486,15 +486,17 @@ fun InputBar(
     val effortLevels = listOf("", "low", "medium", "high", "xhigh", "max", "ultra")
     val effortLabels = mapOf("" to "Faster: Off", "low" to "Low", "medium" to "Medium", "high" to "High", "xhigh" to "xHigh", "max" to "Max", "ultra" to "Smarter: Ultra")
     val optionsExpanded = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    // rikkahub 视觉：顶部大圆角浮层容器
+    // Operit 视觉：通栏白底输入区（顶部分割线，不再悬浮圆角卡片）
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surface,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
         tonalElevation = 0.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 8.dp).padding(bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth().imePadding(),
     ) {
         Column(Modifier.fillMaxWidth().animateContentSize()) {
+            androidx.compose.material3.HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
             // Aether 式用量可视化：上下文(primary)+输出(tertiary)双段+压缩按钮
             if (ctxUsedPct >= 20) {
                 val outPct = (usageOutTokens * 100 / 4000).coerceIn(0, 30)  // 输出段按 4K 归一
@@ -584,74 +586,73 @@ fun InputBar(
                     }
                 }
             }
-            // v0.4.18 Operit 原版直搬（ClassicChatInputSection 源码结构）：
-            // BasicTextField+decorationBox（14dp 圆角描边/surface 底/padding 14-8-7-7）
-            // + 外挂 36dp 附件圆钮 + 36dp 发送圆钮（运行=error 底）
+            // Operit 输入区：圆角描边输入框 + 独立加号圆钮 + 发送/停止圆钮（横向排列）
             val operitInputShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
             val operitBorderColor =
                 if (value.isNotBlank()) MaterialTheme.colorScheme.outline
                 else MaterialTheme.colorScheme.outline.copy(alpha = 0.72f)
-            androidx.compose.foundation.text.BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 30.dp),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                maxLines = 5,
-                minLines = 1,
-                decorationBox = { innerTextField ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, operitBorderColor, operitInputShape)
-                            .clip(operitInputShape)
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 6.dp, top = 7.dp, bottom = 7.dp),
-                            contentAlignment = androidx.compose.ui.Alignment.CenterStart,
-                        ) {
-                            if (value.isEmpty()) {
-                                Text(
-                                    text = "有什么能帮你的？",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            innerTextField()
-                        }
-                        // 附件入口（Operit 36dp 圆钮）
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { onAttach() },
-                            contentAlignment = androidx.compose.ui.Alignment.Center,
-                        ) {
-                            Text("+", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                },
-            )
-            Spacer(Modifier.width(8.dp))
-            // 发送/停止 36dp 圆钮（Operit 原版：运行中 error 底）
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(if (running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                    .clickable { if (running) onStop() else onSend() },
-                contentAlignment = androidx.compose.ui.Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (running) Icon(Icons.Filled.Stop, "停止", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onError)
-                else Icon(Icons.AutoMirrored.Filled.Send, "发送", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                androidx.compose.foundation.text.BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier = Modifier.weight(1f).heightIn(min = 42.dp),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                    maxLines = 5,
+                    minLines = 1,
+                    decorationBox = { innerTextField ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, operitBorderColor, operitInputShape)
+                                .clip(operitInputShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                if (value.isEmpty()) {
+                                    Text(
+                                        text = "有什么能帮你的？",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        }
+                    },
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .clickable { onAttach() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "+",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        .clickable { if (running) onStop() else onSend() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (running) Icon(Icons.Filled.Stop, "停止", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onError)
+                    else Icon(Icons.AutoMirrored.Filled.Send, "发送", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                }
             }
         }
     }

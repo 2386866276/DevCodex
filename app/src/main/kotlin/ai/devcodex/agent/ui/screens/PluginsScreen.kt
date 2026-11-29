@@ -94,7 +94,7 @@ fun PluginsScreen(vm: AppViewModel) {
     androidx.compose.runtime.LaunchedEffect(tab) { if (tab == 1 && marketItems.isEmpty() && !marketLoading) loadMarket() }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("插件") }) },
+        topBar = { ai.devcodex.agent.ui.components.OperitTopBar(title = "插件") },
         floatingActionButton = {
             if (tab == 0) FloatingActionButton(onClick = { showInstall = true }) {
                 Icon(Icons.Filled.Extension, "安装插件")

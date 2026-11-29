@@ -113,6 +113,7 @@ fun AppRoot(vm: AppViewModel) {
                         else {
                             val i = tabs.indexOfFirst { it.route == req }
                             if (i >= 0) navigate(i)
+                            else runCatching { nav.navigate(req) { launchSingleTop = true } }
                         }
                     }
                 }
@@ -137,7 +138,9 @@ fun AppRoot(vm: AppViewModel) {
         onDispose { nav.removeOnDestinationChangedListener(listener) }
     }
     // 沉浸模式逃生：一旦当前页不是 chat（如跳设置），立即恢复导航
-    val showNav = !(theme.immersive && tabs[tabIdx].route == "chat" && nav.currentDestination?.route == "chat")
+    // Operit 同款沉浸聊天：聊天页隐藏底部导航（页面入口收进汉堡抽屉），其他页保留导航
+    val onChatRoute = nav.currentDestination?.route == "chat"
+    val showNav = !onChatRoute && !theme.immersive
 
     // v0.4.7 比例缩放：全局字号系数（手机小屏 0.85 / 标准 1.0 / 平板 1.15 / 大屏 1.3），dp 不变只缩字体
     val density = androidx.compose.ui.platform.LocalDensity.current

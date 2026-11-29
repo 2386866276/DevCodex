@@ -77,11 +77,11 @@ fun TerminalScreen(vm: ai.devcodex.agent.AppViewModel) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("终端") },
+            ai.devcodex.agent.ui.components.OperitTopBar(
+                title = "终端",
                 navigationIcon = {
                     IconButton(onClick = { vm.navRequest.value = "back" }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = MaterialTheme.colorScheme.onPrimary)
                     }
                 },
                 actions = {
@@ -90,7 +90,7 @@ fun TerminalScreen(vm: ai.devcodex.agent.AppViewModel) {
                         emulator.feed("\u001b[2J\u001b[H".toByteArray())
                         emulator.feed("$ ".toByteArray())
                         rev++
-                    }) { Text("清屏", style = MaterialTheme.typography.labelMedium) }
+                    }) { Text("清屏", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary) }
                 },
             )
         },

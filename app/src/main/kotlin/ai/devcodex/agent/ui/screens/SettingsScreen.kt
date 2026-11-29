@@ -131,8 +131,8 @@ fun SettingsScreen(vm: AppViewModel) {
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = {
-            Text(when (page) {
+        ai.devcodex.agent.ui.components.OperitTopBar(
+            title = when (page) {
                 "theme" -> "主题与字体"
                 "tools" -> "工具与权限"
                 "prompt" -> "系统提示词"
@@ -140,12 +140,15 @@ fun SettingsScreen(vm: AppViewModel) {
                 "skills" -> "技能"
                 "about" -> "关于"
                 else -> "设置"
-            })
-        }, navigationIcon = {
-            if (page != "root") IconButton(onClick = { page = "root" }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
-            }
-        })
+            },
+            navigationIcon = if (page != "root") {
+                {
+                    IconButton(onClick = { page = "root" }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = MaterialTheme.colorScheme.onPrimary)
+                    }
+                }
+            } else null,
+        )
     }) { padding ->
         // 页面跳转请求（如 /stats → stats 子页）
         LaunchedEffect(Unit) {
