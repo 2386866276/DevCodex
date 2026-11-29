@@ -45,7 +45,8 @@ object ExtraTools {
     // v0.4.17 修装机实锤：html.duckduckgo.com 国内被墙 → 裸 openStream() 无超时烧 130s
     // 才报错。三引擎轮试 + 硬超时 + 引擎成功记录
     private var lastGoodEngine = 0
-    private val SEARCH_ENGINES = listOf("ddg", "bing", "baidu")
+    // v0.4.18 三机实测三引擎同灭（设备本地代理只封搜索域名）→ 加 lite 变体 + Startpage 共 5 源
+    private val SEARCH_ENGINES = listOf("ddg", "ddg_lite", "bing", "baidu", "startpage")
 
     private fun searchDdg(q: String, enc: String): String? = runCatching {
         val html = fetchWithTimeout("https://html.duckduckgo.com/html/?q=$enc", 15_000)
@@ -55,6 +56,28 @@ object ExtraTools {
                 val href = m.groupValues[1].replace(Regex("^//duckduckgo\\.com/l/\\?uddg="), "")
                     .let { java.net.URLDecoder.decode(it.substringBefore("&rut="), "UTF-8") }
                 "【${i + 1}】${m.groupValues[2].replace(Regex("<[^>]+>"), "")}\n  $href"
+            }.joinToString("\n").ifBlank { null }
+    }.getOrNull()
+
+    // v0.4.18：lite.duckduckgo.com（轻量版，国内可达性与 html 子域不同）
+    private fun searchDdgLite(q: String, enc: String): String? = runCatching {
+        val html = fetchWithTimeout("https://lite.duckduckgo.com/lite/?q=$enc", 12_000)
+            ?: return@runCatching null
+        Regex("<a[^>]*class=\"result-link\"[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>")
+            .findAll(html).take(8).mapIndexed { i, m ->
+                val href = m.groupValues[1].replace(Regex("^//duckduckgo\\.com/l/\\?uddg="), "")
+                    .let { java.net.URLDecoder.decode(it.substringBefore("&rut="), "UTF-8") }
+                "【${i + 1}】${m.groupValues[2].replace(Regex("<[^>]+>"), "")}\n  $href"
+            }.joinToString("\n").ifBlank { null }
+    }.getOrNull()
+
+    // v0.4.18：Startpage（DDG 数据源，域名独立）
+    private fun searchStartpage(q: String, enc: String): String? = runCatching {
+        val html = fetchWithTimeout("https://www.startpage.com/sp/search?query=$enc", 12_000)
+            ?: return@runCatching null
+        Regex("<a[^>]*class=\"w-gl__result-title\"[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>")
+            .findAll(html).take(8).mapIndexed { i, m ->
+                "【${i + 1}】${m.groupValues[2].replace(Regex("<[^>]+>"), "")}\n  ${m.groupValues[1]}"
             }.joinToString("\n").ifBlank { null }
     }.getOrNull()
 
@@ -99,12 +122,15 @@ object ExtraTools {
         val q = JsonArg.string(args, "query") ?: return@ToolDef "ERROR: 缺少 query"
         val enc = URLEncoder.encode(q, "UTF-8")
         // 上次成功的引擎优先（省 2 次超时等待）
-        val order = (lastGoodEngine until lastGoodEngine + 3).map { it % 3 }
+        val n = SEARCH_ENGINES.size
+        val order = (lastGoodEngine until lastGoodEngine + n).map { it % n }
         for (idx in order) {
             val r = when (SEARCH_ENGINES[idx]) {
                 "ddg" -> searchDdg(q, enc)
+                "ddg_lite" -> searchDdgLite(q, enc)
                 "bing" -> searchBing(q, enc)
-                else -> searchBaidu(q, enc)
+                "baidu" -> searchBaidu(q, enc)
+                else -> searchStartpage(q, enc)
             }
             if (!r.isNullOrBlank()) {
                 lastGoodEngine = idx

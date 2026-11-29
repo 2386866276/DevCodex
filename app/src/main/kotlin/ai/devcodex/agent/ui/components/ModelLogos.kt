@@ -3,7 +3,6 @@ package ai.devcodex.agent.ui.components
 import ai.devcodex.agent.R
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -69,14 +68,10 @@ object ModelLogos {
 
 @Composable
 fun ModelLogo(model: String, size: androidx.compose.ui.unit.Dp = 28.dp) {
-    Box(
-        Modifier.size(size).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(ModelLogos.resFor(model)),
-            contentDescription = model,
-            modifier = Modifier.size(size * 0.68f),
-        )
-    }
+    // v0.4.18 用户要求：去除自定义底圈色（紫色观感来源），未知模型落 OpenAI 默认图标
+    Image(
+        painter = painterResource(ModelLogos.resFor(model)),
+        contentDescription = model,
+        modifier = Modifier.size(size * 0.72f),
+    )
 }

@@ -28,6 +28,15 @@ object FlexFonts {
     val AnthropicSerif by lazy { FontFamily(androidx.compose.ui.text.font.Font(R.font.anthropic_serif)) }
     val OplusSerif by lazy { FontFamily(androidx.compose.ui.text.font.Font(R.font.oplus_serif)) }
 
+    /** v0.4.18：FontFamily 实例→名字（m3l 正文渲染取 R.font 用） */
+    fun nameOf(fam: FontFamily?): String = when (fam) {
+        GoogleSansFlex -> "gsf"
+        JetBrainsMono -> "mono"
+        AnthropicSerif -> "anthropic"
+        OplusSerif -> "oplus"
+        else -> ""
+    }
+
     fun byId(id: String): FontFamily = when {
         id.startsWith("custom:") -> ai.devcodex.agent.tools.BuiltinTools.appContext()
             ?.let { CustomFonts.family(it, id.removePrefix("custom:")) } ?: System

@@ -75,12 +75,23 @@ fun MixedMarkdownLatex(
     }
     // FontFamily→Typeface（AndroidView 需；fam 在 Composable 上下文取，remember 只做映射）
     val currentFam = androidx.compose.material3.LocalTextStyle.current.fontFamily
-    val resolvedTypeface: android.graphics.Typeface? = androidx.compose.runtime.remember(currentFam) {
+    // v0.4.18 字体统一真修：此前 when 只认系统三族——anthropic/oplus 等 FontFamily 落
+    // else->null→TextView DEFAULT 系统字体（正文与思考内容字体不一致的根因）。
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val resolvedTypeface: android.graphics.Typeface? = androidx.compose.runtime.remember(currentFam, ctx) {
         when (currentFam) {
             androidx.compose.ui.text.font.FontFamily.Serif -> android.graphics.Typeface.SERIF
             androidx.compose.ui.text.font.FontFamily.Monospace -> android.graphics.Typeface.MONOSPACE
             androidx.compose.ui.text.font.FontFamily.SansSerif -> android.graphics.Typeface.SANS_SERIF
-            else -> null
+            else -> {
+                val famName = ai.devcodex.agent.theme.FlexFonts.nameOf(currentFam)
+                val resId = when (famName) {
+                    "anthropic" -> ai.devcodex.agent.R.font.anthropic_serif
+                    "oplus" -> ai.devcodex.agent.R.font.oplus_serif
+                    else -> 0
+                }
+                if (resId != 0) androidx.core.content.res.ResourcesCompat.getFont(ctx, resId) else null
+            }
         }
     }
     val segments by remember(renderedText) {

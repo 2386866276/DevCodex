@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -573,7 +575,7 @@ fun InputBar(
                 }
                 DropdownMenu(expanded = thinkingMenu, onDismissRequest = { thinkingMenu = false }) {
                     // 关闭档 + 7 档（Operit ThinkingQuality 同款语义）
-                    listOf("" to "关闭", "low" to "低速思考", "medium" to "中速思考", "high" to "高速思考").forEach { (lv, label) ->
+                    listOf("" to "关闭", "low" to "低速思考", "medium" to "中速思考", "high" to "高速思考", "xhigh" to "超高速思考", "max" to "极速思考", "ultra" to "Smarter: Ultra").forEach { (lv, label) ->
                         DropdownMenuItem(
                             text = { Text(label, style = MaterialTheme.typography.bodyMedium) },
                             leadingIcon = if (effort == lv) { { Icon(Icons.Filled.Check, null, Modifier.size(16.dp)) } } else null,
@@ -582,43 +584,74 @@ fun InputBar(
                     }
                 }
             }
-            // v0.4.17 Operit 式输入行：描边近胶囊输入框（内嵌左侧细加号）+ 右侧实心圆按钮
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).padding(bottom = 8.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Box(Modifier.weight(1f)) {
-                    OutlinedTextField(
-                        value = value,
-                        onValueChange = onValueChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("有什么能帮你的？") },
-                        maxLines = 6,
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
-                        leadingIcon = {
-                            // Operit 同款：细描边圆 + 加号附件入口
-                            Box(
-                                Modifier
-                                    .size(30.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)
-                                    .clickable { onAttach() },
-                                contentAlignment = androidx.compose.ui.Alignment.Center,
-                            ) {
-                                Text("+", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // v0.4.18 Operit 原版直搬（ClassicChatInputSection 源码结构）：
+            // BasicTextField+decorationBox（14dp 圆角描边/surface 底/padding 14-8-7-7）
+            // + 外挂 36dp 附件圆钮 + 36dp 发送圆钮（运行=error 底）
+            val operitInputShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+            val operitBorderColor =
+                if (value.isNotBlank()) MaterialTheme.colorScheme.outline
+                else MaterialTheme.colorScheme.outline.copy(alpha = 0.72f)
+            androidx.compose.foundation.text.BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 30.dp),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                maxLines = 5,
+                minLines = 1,
+                decorationBox = { innerTextField ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, operitBorderColor, operitInputShape)
+                            .clip(operitInputShape)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 6.dp, top = 7.dp, bottom = 7.dp),
+                            contentAlignment = androidx.compose.ui.Alignment.CenterStart,
+                        ) {
+                            if (value.isEmpty()) {
+                                Text(
+                                    text = "有什么能帮你的？",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        },
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                FilledIconButton(
-                    onClick = { if (running) onStop() else onSend() },
-                    modifier = Modifier.size(50.dp),
-                    shape = CircleShape,
-                ) {
-                    if (running) Icon(Icons.Filled.Stop, "停止")
-                    else Icon(Icons.AutoMirrored.Filled.Send, "发送")
-                }
+                            innerTextField()
+                        }
+                        // 附件入口（Operit 36dp 圆钮）
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { onAttach() },
+                            contentAlignment = androidx.compose.ui.Alignment.Center,
+                        ) {
+                            Text("+", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                },
+            )
+            Spacer(Modifier.width(8.dp))
+            // 发送/停止 36dp 圆钮（Operit 原版：运行中 error 底）
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(if (running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    .clickable { if (running) onStop() else onSend() },
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
+                if (running) Icon(Icons.Filled.Stop, "停止", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onError)
+                else Icon(Icons.AutoMirrored.Filled.Send, "发送", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
             }
         }
     }

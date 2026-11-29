@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.Dvr
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Memory
@@ -146,6 +147,15 @@ fun ChatScreen(vm: AppViewModel) {
     var crashReport by remember { mutableStateOf<String?>(null) }
     var selectedMsg by remember { mutableStateOf<Message?>(null) }
     val listState = rememberLazyListState()
+    // v0.4.18 一键到底：只按 listState 派生（末可见项距末索引 >6 或末项偏移距底 >1600px）
+    val farFromBottom by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val total = info.totalItemsCount
+            total - last > 6 || (info.viewportEndOffset > 0 && info.viewportEndOffset - (info.visibleItemsInfo.lastOrNull()?.offset ?: 0) > 1600)
+        }
+    }
     val clipboard = LocalClipboardManager.current
     // HTML 代码块预览（v0.4.6）：工具条「预览」按钮触发，WebView 内联渲染
     var previewHtml by remember { mutableStateOf<String?>(null) }
@@ -849,6 +859,24 @@ fun ChatScreen(vm: AppViewModel) {
                                 }
                             }
                         }
+                    }
+                }
+                // v0.4.18 一键到底悬浮按钮（在底部输入区上方居中，避开气泡）
+                if (farFromBottom && !isRunning) {
+                    androidx.compose.material3.FilledTonalIconButton(
+                        onClick = {
+                            scope.launch {
+                                if (messages.isEmpty()) return@launch
+                                // 列表最新在底部：animateScroll 超长列表会慢，先瞬跳再动画余量
+                                listState.requestScrollToItem((messages.size - 1).coerceAtLeast(0))
+                                listState.animateScrollToItem((messages.size - 1).coerceAtLeast(0))
+                            }
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 10.dp),
+                    ) {
+                        Icon(Icons.Filled.KeyboardArrowDown, "跳到底部", Modifier.size(22.dp))
                     }
                 }
                 }  // v0.4.18 限宽 Box 收尾
