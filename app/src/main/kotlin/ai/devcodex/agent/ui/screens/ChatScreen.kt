@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.animation.core.LinearEasing
@@ -444,9 +445,12 @@ fun ChatScreen(vm: AppViewModel) {
                     ),
                 ),
             ) {
+                // v0.4.18 设备比例自适应（修宽屏大面积空白/窄屏挤压）：内容限宽 760dp 居中
+                // （Operit ChatHeader 同款 widthIn 策略），窄屏自动 fillMaxWidth
+                Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp).align(Alignment.Center),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                         start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp,
                     ),
@@ -847,6 +851,7 @@ fun ChatScreen(vm: AppViewModel) {
                         }
                     }
                 }
+                }  // v0.4.18 限宽 Box 收尾
             }
         }
     }
@@ -1390,17 +1395,20 @@ private fun ThinkingBlockInline(text: String, autoCollapse: Boolean = true, thin
 
 
 /** 消息统计行：模型 · 首包 · 速度 · 上下文 · 缓存命中 */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MessageStats(msg: Message, session: ChatSession? = null) {
     if (msg.totalMs <= 0) return
     val speed = if (msg.totalMs > 0 && msg.outputTokens > 0) msg.outputTokens * 1000 / msg.totalMs else 0
     val ctx = msg.inputTokens + msg.outputTokens
     val cachePct = if (msg.inputTokens > 0) msg.cachedTokens * 100 / msg.inputTokens else 0
-    // 图标化统计（无 emoji）：上行箭头=输入（括号缓存命中） 下行箭头=输出 闪电=速度 时钟=耗时
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.padding(top = 4.dp),
+    // v0.4.18 修竖排挤压（装机截图实锤 token 数字竖着掉）：Row→FlowRow 可换行，
+    // 每项自带槽位不再被压成竖排；maxWidth 上限避免宽屏拉伸
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        maxItemsInEachRow = 5,
+        modifier = Modifier.fillMaxWidth(0.92f).padding(top = 4.dp),
     ) {
         if (msg.inputTokens > 0) {
             StatIcon(Icons.Filled.ArrowUpward, formatTok(msg.inputTokens) + if (msg.cachedTokens > 0) " (${formatTok(msg.cachedTokens)} cached)" else "")

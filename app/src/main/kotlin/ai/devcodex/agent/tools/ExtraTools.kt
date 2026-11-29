@@ -612,6 +612,7 @@ object ExtraTools {
                 if (aptBlocked && bin == "python3" && !ai.devcodex.agent.tools.StaticToolchain.isPythonReady(c)) {
                     ai.devcodex.agent.util.DebugLog.i("SandboxInstall", "apt blocked, falling back to static python")
                     val ok = ai.devcodex.agent.tools.StaticToolchain.ensurePython(c) { }
+                    if (ok) ai.devcodex.agent.tools.StaticToolchain.ensureCurl(c) { }  // v0.4.18：顺带铺 curl/wget shim
                     r = if (ok) "OK(static python3)" else "ERROR: 静态 Python 安装失败（网络或存储）"
                     ai.devcodex.agent.util.DebugLog.i("SandboxInstall", "$bin static => ${r.take(200)}")
                 }

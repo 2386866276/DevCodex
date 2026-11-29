@@ -22,6 +22,54 @@ object StaticToolchain {
         "https://gh-proxy.com/https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.13.18%2B20261110-aarch64-unknown-linux-musl-install_only_stripped.tar.gz",
     )
 
+    // v0.4.18：静态 curl/wget shim（走 python urllib）
+    fun curlBin(ctx: Context): File = File(File(ctx.filesDir, "static/bin"), "curl")
+
+    fun isCurlReady(ctx: Context): Boolean = curlBin(ctx).isFile
+
+    /** v0.4.18：curl/wget shim——静态 python3 就绪后用 urllib 提供 https 传输能力。
+     * 落地 static/bin/curl 与 static/bin/wget 脚本（沙盒 PATH 前置后可用） */
+    fun ensureCurl(ctx: Context, log: (String) -> Unit = {}): Boolean {
+        if (isCurlReady(ctx)) return true
+        if (!isPythonReady(ctx)) return false
+        return runCatching {
+            val binDir = File(ctx.filesDir, "static/bin").apply { mkdirs() }
+            val shim = buildString {
+                append("#!/bin/sh\n")
+                append("# DevCodex static curl/wget shim (python urllib backend)\n")
+                append("P=/data/user/0/ai.devcodex.agent/files/static/python3/bin/python3\n")
+                append("[ -x \"\$P\" ] || P=/data/data/ai.devcodex.agent/files/static/python3/bin/python3\n")
+                append("exec \"\$P\" /data/user/0/ai.devcodex.agent/files/static/curl_shim.py \"\$@\"\n")
+            }
+            val shimPy = """import sys, urllib.request, ssl
+args = sys.argv[1:]
+url = args[-1] if args else sys.exit(2)
+out = None
+i = 0
+while i < len(args):
+    if args[i] == '-o' and i + 1 < len(args): out = args[i+1]
+    i += 1
+ctx = ssl.create_default_context()
+req = urllib.request.Request(url, headers={'User-Agent': 'curl/8'})
+with urllib.request.urlopen(req, context=ctx) as r:
+    data = r.read()
+    if out:
+        open(out, 'wb').write(data)
+        print(r.status)
+    else:
+        sys.stdout.buffer.write(data)
+"""
+            File(ctx.filesDir, "static/curl_shim.py").writeText(shimPy)
+            File(binDir, "curl").writeText(shim)
+            File(binDir, "curl").setExecutable(true, false)
+            File(binDir, "wget").writeText(shim)
+            File(binDir, "wget").setExecutable(true, false)
+            true
+        }.onFailure {
+            ai.devcodex.agent.util.DebugLog.w("StaticToolchain", "curl shim failed: ${it.message}")
+        }.getOrDefault(false)
+    }
+
     fun pythonDir(ctx: Context): File = File(ctx.filesDir, "static/python3")
     fun pythonBin(ctx: Context): File = File(pythonDir(ctx), "bin/python3")
 

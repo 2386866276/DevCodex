@@ -249,14 +249,22 @@ private fun MarkdownTableView(
     }
     val tableWidth = columnWidths.fold(0.dp) { total, width -> total + width }
 
+    // v0.4.18 设备比例自适应（修装机实锤窄屏表格挤炸/宽屏小表）：可用宽度内自动均分列宽
+    // （列宽 = 可用宽/列数，无横向滚动；仅当单列内容确实超宽才回退横向滚动）
+    androidx.compose.foundation.layout.BoxWithConstraints {
+        val available = maxWidth
+        val fits = tableWidth <= available && maxColumnCount > 1
+        val adaptiveWidths = if (maxColumnCount > 1) List(maxColumnCount) { available / maxColumnCount } else columnWidths
+        val useAdaptive = fits || (maxColumnCount >= 3 && available > 0.dp)
+        val finalWidths = if (useAdaptive && maxColumnCount > 1) adaptiveWidths else columnWidths
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .then(if (!useAdaptive) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
     ) {
         Column(
             modifier = Modifier
-                .then(if (maxColumnCount == 1) Modifier.fillMaxWidth() else Modifier.width(tableWidth))
+                .then(if (useAdaptive) Modifier.fillMaxWidth() else Modifier.width(tableWidth))
                 .clip(tableShape)
                 .border(BorderStroke(1.dp, borderColor), tableShape)
         ) {
@@ -265,7 +273,7 @@ private fun MarkdownTableView(
                     cells.forEachIndexed { columnIndex, cell ->
                         Box(
                             modifier = Modifier
-                                .then(if (maxColumnCount == 1) Modifier.fillMaxWidth() else Modifier.width(columnWidths[columnIndex]))
+                                .then(if (maxColumnCount == 1) Modifier.fillMaxWidth() else Modifier.width(finalWidths[columnIndex]))
                                 .fillMaxHeight()
                                 .background(if (rowIndex == 0) headerColor else theme.surface)
                                 .border(BorderStroke(0.5.dp, borderColor))
@@ -291,6 +299,7 @@ private fun MarkdownTableView(
             }
         }
     }
+    }  // v0.4.18 BoxWithConstraints 收尾
 }
 
 private val LATEX_BLOCK_DOLLAR = Regex("\\$\\$[\\s\\S]*?\\$\\$")
