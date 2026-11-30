@@ -113,6 +113,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import ai.devcodex.agent.AppViewModel
 import ai.devcodex.agent.data.ChatSession
 import ai.devcodex.agent.data.AppSettings
@@ -407,7 +408,7 @@ fun ChatScreen(vm: AppViewModel) {
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             topBar = {
                 ai.devcodex.agent.ui.components.OperitTopBar(
-                    title = (session?.title ?: "DevCodex") + " - " + (settings.theme.aiNick.ifBlank { "DevCodex" }),
+                    title = session?.title ?: "DevCodex",
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
                             Icon(Icons.Filled.Menu, "会话列表", tint = MaterialTheme.colorScheme.onPrimary)
@@ -465,20 +466,26 @@ fun ChatScreen(vm: AppViewModel) {
                     ),
                 ),
             ) {
-                // Operit 副栏：历史图标 + 角色头像 + 角色名 + 上下文环形进度
-                val headerCtxPct = run {
+                // Operit 副栏：历史图标 + 角色头像 + 角色名 + 上下文环形进度（点击看 token 明细）
+                val headerStats = run {
                     val maxCtx = (session?.contextOverride ?: 0).takeIf { it > 0 }
                         ?: ai.devcodex.agent.provider.ModelRegistry.lookup(
                             session?.modelId
                                 ?: settings.providers.firstOrNull { it.enabled }?.enabledModels?.firstOrNull() ?: "",
                         ).contextLength ?: 128_000
-                    val est = (messages.sumOf { (it.content.length / 2.5).toLong() + it.toolCalls.size * 50 }) * 100 / maxCtx
-                    est.toInt().coerceIn(0, 100)
+                    val used = messages.sumOf { (it.content.length / 2.5).toLong() + it.toolCalls.size * 50 }
+                    val inTok = messages.sumOf { it.inputTokens }
+                    val outTok = messages.sumOf { it.outputTokens }
+                    listOf(
+                        (used * 100 / maxCtx).coerceIn(0L, 100L),
+                        used, maxCtx.toLong(), inTok, outTok,
+                    )
                 }
                 ai.devcodex.agent.ui.components.OperitChatSubHeader(
                     name = settings.theme.aiNick.ifBlank { "DevCodex" },
-                    progress = headerCtxPct,
+                    progress = headerStats[0].toInt(),
                     onHistory = { scope.launch { drawerState.open() } },
+                    onNameClick = { showCharacters = true },
                     avatar = {
                         ai.devcodex.agent.ui.components.Avatar(
                             name = settings.theme.aiNick,
@@ -488,14 +495,18 @@ fun ChatScreen(vm: AppViewModel) {
                             size = 30.dp,
                         )
                     },
-                    onProgressClick = { vm.compactSessionNow() },
+                    contextUsed = headerStats[1],
+                    contextMax = headerStats[2],
+                    inputTokens = headerStats[3],
+                    outputTokens = headerStats[4],
                 )
                 // v0.4.18 设备比例自适应（修宽屏大面积空白/窄屏挤压）：内容限宽 760dp 居中
                 // （Operit ChatHeader 同款 widthIn 策略），窄屏自动 fillMaxWidth
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth().align(Alignment.Center),
+                    // 顶部对齐：消息少时也不能垂直居中（fillMaxSize 撑满，TopCenter 只做水平居中）
+                    modifier = Modifier.widthIn(max = 760.dp).fillMaxSize().align(Alignment.TopCenter),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                         start = 12.dp, end = 12.dp, top = 8.dp, bottom = 132.dp,
                     ),
@@ -728,12 +739,14 @@ fun ChatScreen(vm: AppViewModel) {
                     val skills = remember { runCatching { ai.devcodex.agent.data.SkillRepo(cmdCtx).list() }.getOrDefault(emptyList()) }
                     val cmds = SlashCommands.definitions.map { it.name to it.desc } +
                         skills.map { "/${it.name}" to it.description }
-                    val matches = cmds.filter { it.first.startsWith(input.removePrefix("/").take(2).ifBlank { "" }.let { p -> "/" + p }) || it.first.startsWith(input) }.take(8)
-                    Surface(
+                    val matches = cmds.filter { it.first.startsWith(input, ignoreCase = true) }.take(8)
+                    if (matches.isNotEmpty()) Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = MaterialTheme.shapes.medium,
                         shadowElevation = 6.dp,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 2.dp)
+                            .zIndex(5f),
                     ) {
                         Column {
                             matches.forEach { (name, desc) ->
@@ -1489,28 +1502,6 @@ private fun MessageStats(msg: Message, session: ChatSession? = null) {
         }
         if (speed > 0) StatIcon(Icons.Filled.Bolt, "$speed tok/s")
         if (msg.totalMs > 0) StatIcon(Icons.Filled.Schedule, "%.1fs".format(msg.totalMs / 1000.0))
-        // 上下文窗口圆圈：输入/模型上下文上限（默认 128k）
-        if (ctx > 0) {
-            val limit = (session?.contextOverride?.takeIf { it > 0 }
-                ?: ai.devcodex.agent.provider.ModelRegistry.lookup(msg.model ?: "").contextLength
-                ?: 128_000)
-            val pct = (ctx.toFloat() / limit).coerceIn(0f, 1f)
-            val ringTrack = MaterialTheme.colorScheme.outlineVariant
-            val ringFill = MaterialTheme.colorScheme.tertiary
-            androidx.compose.foundation.Canvas(Modifier.size(14.dp)) {
-                drawArc(
-                    color = ringTrack,
-                    startAngle = -90f, sweepAngle = 360f, useCenter = false,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.2f),
-                )
-                drawArc(
-                    color = ringFill,
-                    startAngle = -90f, sweepAngle = 360f * pct, useCenter = false,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.2f),
-                )
-            }
-            Text(formatTok(ctx) + "/" + (limit / 1000) + "k", style = MaterialTheme.typography.labelSmall, fontFamily = Mono, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f))
-        }
     }
 }
 

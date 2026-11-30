@@ -40,6 +40,8 @@ object PRootUbuntu {
         val root = rootfsDir(ctx)
         if (!root.resolve("bin").exists()) return null  // rootfs 未就绪交给上层降级
         if (!ensure(ctx)) return null
+        // v0.4.19：每次执行前重新同步 DNS（WiFi/5G/VPN 切换后旧 resolv.conf 会导致下载失败）
+        syncDns(ctx, root)
         val b = root.absolutePath
         // 工作区挂进 guest（同名路径，容器内相对路径直接可见）
         val ws = ai.devcodex.agent.tools.BuiltinTools.workspaceRoot().absolutePath
@@ -152,26 +154,32 @@ object PRootUbuntu {
     }
 
     /** v0.4.16：动态同步 Android 活跃网络 DNS 到 /etc/resolv.conf（受限网络不再写死 8.8.8.8） */
-    private fun syncDns(ctx: Context, root: File) = runCatching {
-        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
-        val servers = cm?.activeNetwork
-            ?.let { cm.getLinkProperties(it) }
-            ?.dnsServers
-            .orEmpty()
-            .mapNotNull { it.hostAddress }
-            .distinct()
+    private fun syncDns(ctx: Context, root: File) {
+        // 仅网络查询可能抛 SecurityException（缺 ACCESS_NETWORK_STATE）；写文件必须仍然执行
+        val servers = runCatching {
+            val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+            cm?.activeNetwork
+                ?.let { cm.getLinkProperties(it) }
+                ?.dnsServers
+                .orEmpty()
+                .mapNotNull { it.hostAddress }
+                .distinct()
+        }.getOrDefault(emptyList())
         val content = if (servers.isNotEmpty()) {
             servers.joinToString("\n", postfix = "\n") { "nameserver $it" }
         } else {
-            "nameserver 223.5.5.5\nnameserver 8.8.8.8\n"
+            // 受限网络兜底：阿里/DNSPod/Google/Cloudflare 多路，避免单一 DNS 不可达
+            "nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 8.8.8.8\nnameserver 1.1.1.1\n"
         }
-        val resolv = File(root, "etc/resolv.conf")
-        resolv.parentFile?.mkdirs()
-        if (java.nio.file.Files.isSymbolicLink(resolv.toPath())) {
-            java.nio.file.Files.delete(resolv.toPath())
-        }
-        if (!resolv.isFile || resolv.readText() != content) {
-            resolv.writeText(content)
+        runCatching {
+            val resolv = File(root, "etc/resolv.conf")
+            resolv.parentFile?.mkdirs()
+            if (java.nio.file.Files.isSymbolicLink(resolv.toPath())) {
+                java.nio.file.Files.delete(resolv.toPath())
+            }
+            if (!resolv.isFile || resolv.readText() != content) {
+                resolv.writeText(content)
+            }
         }
     }
 
@@ -267,6 +275,8 @@ object PRootUbuntu {
     fun exec(ctx: Context, command: String, timeoutSec: Int = 150): String {
         val root = rootfsDir(ctx)
         if (!ensure(ctx)) return "ERROR: Ubuntu rootfs 初始化失败（${fatalReason()}）"
+        // v0.4.19：每次执行前重新同步 DNS（网络切换后避免下载/apt 解析失败）
+        syncDns(ctx, root)
         if (!probeProot(ctx, root)) {
             return "ERROR: ${lastProbeError ?: "PRoot 探测失败"}。Termux 通道不受影响，命令可改用 linux_exec 执行"
         }

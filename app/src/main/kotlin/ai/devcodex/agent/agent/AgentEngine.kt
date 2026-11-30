@@ -227,40 +227,8 @@ class AgentEngine(
                         }
                     }
                 }
-                // 自动压缩：按会话上下文档位（覆盖或模型上限）的 20% 触发（提前压缩防溢出）
-                if (s.autoCompact) {
-                    val ctxLimit = (session.contextOverride.takeIf { it > 0 }
-                        ?: ai.devcodex.agent.provider.ModelRegistry.lookup(model).contextLength
-                        ?: 128_000)
-                    val estTokens = turns.sumOf { (it.content.length / 2.5 + it.toolCalls.size * 50).toLong() }
-                    if (estTokens > (ctxLimit * 0.2).toLong() && turns.size > 8) {
-                        val keepHead = 2
-                        val keepTail = 6
-                        val dropped = turns.subList(keepHead, turns.size - keepTail)
-                        // taixu 式失败记忆：ERROR 工具结果全量保留（agent 不重复踩坑）
-                        val failures = dropped.filter { it.role == "tool" && it.content.startsWith("ERROR") }
-                        val summary = buildString {
-                            append("（前文摘要：以下为较早对话的压缩记录）\n")
-                            dropped.forEach { t ->
-                                when (t.role) {
-                                    "user" -> append("[用户] ").append(t.content.take(120)).append("\n")
-                                    "assistant" -> append("[AI] ").append(t.content.take(150)).append("\n")
-                                    "tool" -> append("[工具 ").append(t.name ?: "").append("] ").append((t.content).take(80)).append("\n")
-                                }
-                            }
-                            if (failures.isNotEmpty()) {
-                                append("\n（失败记录——注意规避同类错误）\n")
-                                failures.forEach { t ->
-                                    append("[工具 ").append(t.name ?: "").append("] ")
-                                        .append(t.content.take(400)).append("\n")
-                                }
-                            }
-                        }
-                        turns = turns.subList(0, keepHead) +
-                            listOf(ChatTurn("user", summary), ChatTurn("assistant", "（已了解前文摘要，继续）")) +
-                            turns.subList(turns.size - keepTail, turns.size)
-                    }
-                }
+                // v0.4.19：移除自动压缩（不再插入“已了解前文摘要”）。压缩改为用户显式 /compact 触发，
+                // 避免对话中途被摘要打断；上下文超限时由模型/网关返回明确错误。
 
                 // rikkahub 式能力判定：无 TOOL 能力的已知模型不携带 tools（防 400）
                 val supportsTools = ModelRegistry.supportsTools(model)

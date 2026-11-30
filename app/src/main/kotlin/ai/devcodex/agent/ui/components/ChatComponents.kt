@@ -497,32 +497,6 @@ fun InputBar(
             androidx.compose.material3.HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
             )
-            // Aether 式用量可视化：上下文(primary)+输出(tertiary)双段+压缩按钮
-            if (ctxUsedPct >= 20) {
-                val outPct = (usageOutTokens * 100 / 4000).coerceIn(0, 30)  // 输出段按 4K 归一
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
-                ) {
-                    Text("上下文", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(6.dp))
-                    Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                        Row(Modifier.fillMaxSize()) {
-                            // 上下文段（primary）：weight 下限 1，杜绝 weight(0f)/NaN 崩溃（装机实测 11-07 一加 Android 16 两次闪退根因）
-                            Box(Modifier.weight((ctxUsedPct - outPct).coerceAtLeast(1).toFloat()).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
-                            // 输出段（tertiary）：仅在 >0 时渲染——流式中 outputTokens 未上报时 outPct=0，weight(0f) 直接 IllegalArgumentException
-                            if (outPct > 0) {
-                                Box(Modifier.weight(outPct.coerceAtLeast(1).toFloat()).fillMaxHeight().background(MaterialTheme.colorScheme.tertiary))
-                            }
-                        }
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Text("$ctxUsedPct%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = onCompact, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                        Text("压缩", style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            }
             // v0.4.17 Operit 式输入区顶行：胶囊模型选择器（浅底大圆角+logo+名+chevron）
             Row(
                 verticalAlignment = Alignment.CenterVertically,

@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -31,6 +33,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * Operit 风格统一外壳组件。
@@ -97,8 +104,18 @@ fun OperitChatSubHeader(
     progress: Int,
     onHistory: () -> Unit,
     avatar: @Composable () -> Unit,
-    onProgressClick: (() -> Unit)? = null,
+    onNameClick: (() -> Unit)? = null,
+    contextUsed: Long = 0L,
+    contextMax: Long = 0L,
+    inputTokens: Long = 0L,
+    outputTokens: Long = 0L,
 ) {
+    var showStats by remember { mutableStateOf(false) }
+    val ringColor = when {
+        progress > 90 -> MaterialTheme.colorScheme.error
+        progress > 75 -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.primary
+    }
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
         Column {
             Row(
@@ -123,34 +140,74 @@ fun OperitChatSubHeader(
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = onNameClick != null) { onNameClick?.invoke() }
+                        .padding(vertical = 6.dp),
                 )
-                Box(
-                    Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .clickable(enabled = onProgressClick != null) { onProgressClick?.invoke() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(
-                        progress = { progress.coerceIn(0, 100) / 100f },
-                        modifier = Modifier.fillMaxSize().padding(3.dp),
-                        strokeWidth = 3.dp,
-                        color = if (progress > 75) MaterialTheme.colorScheme.tertiary
-                        else MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    )
-                    Text(
-                        progress.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable { showStats = !showStats },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            progress = { progress.coerceIn(0, 100) / 100f },
+                            modifier = Modifier.fillMaxSize().padding(3.dp),
+                            strokeWidth = 3.dp,
+                            color = ringColor,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                        )
+                        Text(
+                            progress.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ringColor,
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showStats,
+                        onDismissRequest = { showStats = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("上下文窗口：${fmtTok(contextUsed)} / ${fmtTok(contextMax)}") },
+                            onClick = {}, enabled = false,
+                        )
+                        DropdownMenuItem(
+                            text = { Text("输入：${fmtTok(inputTokens)} tokens") },
+                            onClick = {}, enabled = false,
+                        )
+                        DropdownMenuItem(
+                            text = { Text("输出：${fmtTok(outputTokens)} tokens") },
+                            onClick = {}, enabled = false,
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "总计：${fmtTok(inputTokens + outputTokens)} tokens",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            },
+                            onClick = {}, enabled = false,
+                        )
+                    }
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         }
     }
+}
+
+private fun fmtTok(n: Long): String = when {
+    n >= 1_000_000 -> "%.1fM".format(n / 1_000_000.0)
+    n >= 1_000 -> "%.1fk".format(n / 1_000.0)
+    else -> n.toString()
 }
 
 /** Operit 右侧细滚动条（纯展示，跟随 LazyListState）。 */
